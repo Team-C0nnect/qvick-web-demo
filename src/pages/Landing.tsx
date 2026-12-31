@@ -216,7 +216,12 @@ export default function Landing() {
                 sizes="(max-width: 507px) calc(100vw - 32px), (max-width: 820px) 475px, 540px"
               />
               <img
-                src="/images/qvick-iphone-mockup.png"
+                // WebKit이 picture에 연결되기 전에 대용량 PNG를 먼저 요청하지 않도록 한다.
+                ref={(image) => {
+                  if (image && !image.hasAttribute('src')) {
+                    image.src = '/images/qvick-iphone-mockup.png';
+                  }
+                }}
                 fetchPriority="high"
                 alt="Qvick 앱의 시작 화면과 프로필 화면을 담은 iPhone 목업"
               />

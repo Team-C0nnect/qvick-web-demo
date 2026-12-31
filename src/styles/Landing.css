@@ -85,6 +85,10 @@
 .landing-reveal { opacity: 0; transform: translateY(30px); transition: opacity .72s ease, transform .72s cubic-bezier(.2, .7, .2, 1); }
 .landing-reveal.is-delayed { transition-delay: .12s; }
 .landing-reveal.is-visible { opacity: 1; transform: translateY(0); }
+@media (prefers-reduced-motion: no-preference) {
+  .landing-hero > .landing-reveal { transition-duration: .28s; }
+  .landing-hero > .landing-reveal.is-delayed { transition-delay: .04s; }
+}
 @keyframes landing-team-crown { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-6px) rotate(3deg); } }
 @media (prefers-reduced-motion: reduce) { .landing-reveal, .landing-reveal.is-delayed { opacity: 1; transform: none; transition: none; } .landing-store-badge, .landing-store-badge:not(.is-unavailable):hover { transform: none; transition: none; } .landing-splash-cursor, .landing-page::after { display: none; } .landing-team-crown { animation: none; } }
 @media (hover: none), (pointer: coarse) { .landing-splash-cursor, .landing-page::after { display: none; } }

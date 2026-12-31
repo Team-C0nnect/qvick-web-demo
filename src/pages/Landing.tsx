@@ -206,12 +206,21 @@ export default function Landing() {
             </div>
           </Reveal>
           <Reveal delayed>
-            <div className="landing-hero-art">
+            <picture className="landing-hero-art">
+              <source
+                type="image/webp"
+                srcSet="/images/qvick-iphone-mockup-540.webp 540w,
+                        /images/qvick-iphone-mockup-720.webp 720w,
+                        /images/qvick-iphone-mockup-1080.webp 1080w,
+                        /images/qvick-iphone-mockup-1440.webp 1440w"
+                sizes="(max-width: 507px) calc(100vw - 32px), (max-width: 820px) 475px, 540px"
+              />
               <img
                 src="/images/qvick-iphone-mockup.png"
+                fetchPriority="high"
                 alt="Qvick 앱의 시작 화면과 프로필 화면을 담은 iPhone 목업"
               />
-            </div>
+            </picture>
           </Reveal>
         </section>
 

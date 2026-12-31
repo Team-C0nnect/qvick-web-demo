@@ -47,6 +47,7 @@ export default function Header({ actions }: HeaderProps) {
   const queryClient = useQueryClient();
   const [isHovered, setIsHovered] = useState(false);
   const [isPinned, setIsPinned] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const { genderView, setGenderView } = useGenderView();
   const userMenuRef = useRef<HTMLDivElement>(null);
   const isOpen = isHovered || isPinned;
@@ -74,9 +75,10 @@ export default function Header({ actions }: HeaderProps) {
     };
   }, [isPinned]);
 
-  // Fetch current user info
   const { data: user } = useQuery<MyUserResponse>({
     queryKey: ['user', 'me'],
+    // 로그인 화면이 로드되는 동안 메뉴가 다시 렌더링돼도 비운 캐시를 재조회하지 않는다.
+    enabled: !isLoggingOut,
     queryFn: async () => {
       const response = await apiClient.get<MyUserResponse>('/users/my');
       return response.data;
@@ -84,6 +86,7 @@ export default function Header({ actions }: HeaderProps) {
   });
 
   const handleLogout = () => {
+    setIsLoggingOut(true);
     setIsPinned(false);
     setIsHovered(false);
     authService.logout();

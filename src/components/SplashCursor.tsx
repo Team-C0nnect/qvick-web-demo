@@ -8,6 +8,7 @@ interface ColorRGB {
 }
 
 const DEFAULT_BACK_COLOR: ColorRGB = { r: 0.5, g: 0, b: 0 };
+const TRAIL_LIFETIME_MS = 2500;
 
 interface SplashCursorProps {
   className?: string;
@@ -86,16 +87,14 @@ export default function SplashCursor({
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    if (
-      !window.matchMedia('(hover: hover) and (pointer: fine)').matches ||
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    ) {
-      return;
-    }
+    const motion = window.matchMedia(
+      '(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)'
+    );
+    if (!motion.matches) return;
 
     const pointers: Pointer[] = [pointerPrototype()];
     let animationFrameId: number | undefined;
-    let isActive = true;
+    let lastInputTime = 0;
 
     const config = {
       SIM_RESOLUTION: SIM_RESOLUTION!,
@@ -882,13 +881,41 @@ export default function SplashCursor({
     }
 
     updateKeywords();
-    initFramebuffers();
 
     let lastUpdateTime = Date.now();
     let colorUpdateTimer = 0.0;
 
+    function startTrail() {
+      if (document.hidden || !motion.matches) return false;
+      lastInputTime = performance.now();
+      if (animationFrameId !== undefined) return true;
+
+      // 입력 좌표를 계산하기 전에 첫 프레임과 유휴 중 변경된 화면 크기를 반영한다.
+      if (resizeCanvas() || !dye) initFramebuffers();
+      animationFrameId = requestAnimationFrame(updateFrame);
+      return true;
+    }
+
+    function stopTrail() {
+      if (animationFrameId === undefined) return;
+      cancelAnimationFrame(animationFrameId);
+      animationFrameId = undefined;
+      pointers[0].moved = false;
+
+      // 다음 입력에서 이전 잔상과 속도가 되살아나지 않도록 읽기 버퍼도 비운다.
+      gl.clearColor(0, 0, 0, 0);
+      for (const target of [dye.read.fbo, velocity.read.fbo, pressure.read.fbo, null]) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, target);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+      }
+      gl.clearColor(0, 0, 0, 1);
+    }
+
     function updateFrame() {
-      if (!isActive) return;
+      if (!motion.matches || performance.now() - lastInputTime >= TRAIL_LIFETIME_MS) {
+        stopTrail();
+        return;
+      }
       const dt = calcDeltaTime();
       if (resizeCanvas()) initFramebuffers();
       updateColors(dt);
@@ -1236,6 +1263,7 @@ export default function SplashCursor({
     }
 
     function handleMouseDown(e: MouseEvent) {
+      if (!startTrail()) return;
       const pointer = pointers[0];
       const posX = scaleByPixelRatio(e.clientX);
       const posY = scaleByPixelRatio(e.clientY);
@@ -1244,40 +1272,19 @@ export default function SplashCursor({
     }
     window.addEventListener('mousedown', handleMouseDown);
 
-    function handleFirstMouseMove(e: MouseEvent) {
-      const pointer = pointers[0];
-      const posX = scaleByPixelRatio(e.clientX);
-      const posY = scaleByPixelRatio(e.clientY);
-      const color = generateColor();
-      updateFrame();
-      updatePointerMoveData(pointer, posX, posY, color);
-      document.body.removeEventListener('mousemove', handleFirstMouseMove);
-    }
-    document.body.addEventListener('mousemove', handleFirstMouseMove);
-
     function handleMouseMove(e: MouseEvent) {
       const pointer = pointers[0];
+      const isStarting = animationFrameId === undefined;
+      if (!startTrail()) return;
       const posX = scaleByPixelRatio(e.clientX);
       const posY = scaleByPixelRatio(e.clientY);
-      const color = pointer.color;
+      const color = isStarting ? generateColor() : pointer.color;
       updatePointerMoveData(pointer, posX, posY, color);
     }
     window.addEventListener('mousemove', handleMouseMove);
 
-    function handleFirstTouchStart(e: TouchEvent) {
-      const touches = e.targetTouches;
-      const pointer = pointers[0];
-      for (let i = 0; i < touches.length; i++) {
-        const posX = scaleByPixelRatio(touches[i].clientX);
-        const posY = scaleByPixelRatio(touches[i].clientY);
-        updateFrame();
-        updatePointerDownData(pointer, touches[i].identifier, posX, posY);
-      }
-      document.body.removeEventListener('touchstart', handleFirstTouchStart);
-    }
-    document.body.addEventListener('touchstart', handleFirstTouchStart);
-
     function handleTouchStart(e: TouchEvent) {
+      if (!startTrail()) return;
       const touches = e.targetTouches;
       const pointer = pointers[0];
       for (let i = 0; i < touches.length; i++) {
@@ -1289,6 +1296,7 @@ export default function SplashCursor({
     window.addEventListener('touchstart', handleTouchStart, false);
 
     function handleTouchMove(e: TouchEvent) {
+      if (!startTrail()) return;
       const touches = e.targetTouches;
       const pointer = pointers[0];
       for (let i = 0; i < touches.length; i++) {
@@ -1308,11 +1316,14 @@ export default function SplashCursor({
     }
     window.addEventListener('touchend', handleTouchEnd);
 
+    function handleVisibilityChange() {
+      if (document.hidden) stopTrail();
+    }
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
     return () => {
-      isActive = false;
-      if (animationFrameId !== undefined) cancelAnimationFrame(animationFrameId);
-      document.body.removeEventListener('mousemove', handleFirstMouseMove);
-      document.body.removeEventListener('touchstart', handleFirstTouchStart);
+      stopTrail();
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('mousedown', handleMouseDown);
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('touchstart', handleTouchStart);

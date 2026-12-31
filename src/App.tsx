@@ -1,9 +1,9 @@
 import { lazy, Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { ProtectedRoute } from './components/ProtectedRoute';
-import Layout from './components/Layout';
 import './App.css';
 
+const Layout = lazy(() => import('./components/Layout'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Check = lazy(() => import('./pages/Check'));
 const CheckStudentDetail = lazy(() => import('./pages/CheckStudentDetail'));

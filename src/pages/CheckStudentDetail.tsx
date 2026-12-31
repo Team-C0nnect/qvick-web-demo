@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import DonutChart from '../components/DonutChart';
 import { attendanceService } from '../services/attendance.service';
 import { scheduleService } from '../services/schedule.service';
@@ -162,13 +162,20 @@ export default function CheckStudentDetail() {
     data: attendanceHistory,
     isLoading: isAttendanceLoading,
     isError: isAttendanceError,
-  } = useQuery({
-    queryKey: ['student-attendance-history', studentId, selectedDate],
-    queryFn: () =>
-      Promise.all(
-        historyDates.map((date) => attendanceService.getAttendances(date)),
-      ),
-    enabled: Boolean(student),
+  } = useQueries({
+    queries: historyDates.map((date) => ({
+      queryKey: ['attendances', date],
+      queryFn: () => attendanceService.getAttendances(date),
+      enabled: Boolean(student),
+    })),
+    combine: (days) => ({
+      // 빈 출석부는 정상 응답이지만, 빠진 날짜가 있으면 7일 통계를 계산하지 않는다.
+      data: days.every((day) => day.data !== undefined)
+        ? days.map((day) => day.data)
+        : undefined,
+      isLoading: days.some((day) => day.isLoading),
+      isError: days.some((day) => day.isError),
+    }),
   });
 
   const { data: attendanceSchedules } = useQuery({
